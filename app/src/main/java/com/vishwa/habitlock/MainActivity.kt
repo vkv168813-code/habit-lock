@@ -1,15 +1,16 @@
 package com.vishwa.habitlock
-logo.setImageResource(R.drawable.logo1)
+
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.provider.Settings
 import android.text.InputType
 import android.view.Gravity
-import android.view.View
+import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -21,9 +22,10 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var cards: LinearLayout
 
-    private val bg = Color.parseColor("#0B0B0D")
-    private val card = Color.parseColor("#1A1A1F")
-    private val red = Color.parseColor("#E5191F")
+    private val bg = Color.parseColor("#000000")
+    private val red = Color.parseColor("#E50914")
+    private val card = Color.parseColor("#14181D")
+    private val line = Color.parseColor("#333A42")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -31,35 +33,67 @@ class MainActivity : Activity() {
         Store.resetIfNewDay(this)
 
         val scroll = ScrollView(this)
+        scroll.setBackgroundColor(bg)
         val root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL
-        root.setBackgroundColor(bg)
-        root.setPadding(36, 70, 36, 60)
+        root.setPadding(40, 70, 40, 60)
         scroll.addView(root)
 
         val logo = ImageView(this)
-        logo.setImageResource(R.drawable.logo)
+        logo.setImageResource(R.drawable.logo1)
         logo.adjustViewBounds = true
-        root.addView(logo, LinearLayout.LayoutParams(-1, 520))
+        logo.scaleType = ImageView.ScaleType.FIT_CENTER
+        root.addView(
+            logo,
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 520)
+        )
 
         status = TextView(this)
         status.textSize = 17f
         status.setTextColor(Color.WHITE)
         status.gravity = Gravity.CENTER
-        status.setPadding(24, 36, 24, 36)
-        status.background = box(Color.parseColor("#2A0E10"), red)
-        val sp = LinearLayout.LayoutParams(-1, -2)
-        sp.setMargins(0, 24, 0, 24)
-        root.addView(status, sp)
+        status.typeface = Typeface.DEFAULT_BOLD
+        status.setPadding(24, 30, 24, 30)
+        status.background = rounded(card, red)
+        root.addView(status)
+
+        val head = TextView(this)
+        head.text = "என் டிராக்கர்கள்"
+        head.textSize = 20f
+        head.setTextColor(Color.WHITE)
+        head.typeface = Typeface.DEFAULT_BOLD
+        head.setPadding(8, 50, 8, 16)
+        root.addView(head)
 
         cards = LinearLayout(this)
         cards.orientation = LinearLayout.VERTICAL
         root.addView(cards)
 
-        root.addView(button("+  புது டிராக்கர் சேர்", red) { addDialog() })
-        root.addView(button("Accessibility settings திற", card) {
+        val add = Button(this)
+        add.text = "+ புது டிராக்கர்"
+        add.setTextColor(Color.WHITE)
+        add.background = rounded(red, red)
+        add.setOnClickListener { showAddDialog() }
+        val addParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        )
+        addParams.topMargin = 30
+        root.addView(add, addParams)
+
+        val access = Button(this)
+        access.text = "Lock-ஐ ஆன் பண்ண: Accessibility settings"
+        access.setTextColor(Color.WHITE)
+        access.background = rounded(card, line)
+        access.setOnClickListener {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-        })
+        }
+        val accParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        )
+        accParams.topMargin = 20
+        root.addView(access, accParams)
 
         setContentView(scroll)
     }
@@ -70,54 +104,96 @@ class MainActivity : Activity() {
         refresh()
     }
 
+    private fun rounded(fill: Int, stroke: Int): GradientDrawable {
+        val g = GradientDrawable()
+        g.setColor(fill)
+        g.cornerRadius = 28f
+        g.setStroke(3, stroke)
+        return g
+    }
+
     private fun refresh() {
-        val left = Store.remainingMs(this) / 60000L
         val day = Store.dayIndex(this)
-        status.text = if (left > 0)
-            "திறந்திருக்கு: மீதி $left நிமிஷம்\nநாள் $day"
+        val leftMin = Store.remainingMs(this) / 60000L
+        status.text = if (leftMin > 0)
+            "Instagram, Facebook, YouTube திறந்திருக்கு\nமீதி: $leftMin நிமிஷம்"
         else
-            "Instagram, Facebook, YouTube லாக்\nடாஸ்க் முடிச்சா திறக்கும்\nநாள் $day"
+            "எல்லாம் லாக்\nடாஸ்க் முடிச்சா திறக்கும்"
 
         cards.removeAllViews()
         for (t in Store.trackers(this)) {
-            val done = Store.doneCount(this, t)
-            val today = Store.isDone(this, t.key, day)
-            val tv = TextView(this)
-            tv.text = t.label + "\n" + done + " / " + t.days + " நாள்   |   " +
-                t.minutes + " நிமிஷம்   " + (if (today) "✅ இன்று முடிஞ்சது" else "⭕ இன்று பாக்கி")
-            tv.textSize = 16f
-            tv.setTextColor(Color.WHITE)
-            tv.setPadding(36, 34, 36, 34)
-            tv.background = box(card, if (today) Color.parseColor("#2E8B57") else Color.parseColor("#33333A"))
-            tv.setOnClickListener {
-                val i = Intent(this, TrackerActivity::class.java)
-                i.putExtra("key", t.key)
-                startActivity(i)
+            val doneToday = Store.isDone(this, t.key, day)
+
+            val box = LinearLayout(this)
+            box.orientation = LinearLayout.VERTICAL
+            box.setPadding(36, 30, 36, 30)
+            box.background = rounded(card, line)
+
+            val title = TextView(this)
+            title.text = t.label
+            title.textSize = 18f
+            title.setTextColor(Color.WHITE)
+            title.typeface = Typeface.DEFAULT_BOLD
+            box.addView(title)
+
+            val sub = TextView(this)
+            sub.text = "முடிச்சது " + Store.doneCount(this, t) + " / " + t.days +
+                " நாள்  |  +" + t.minutes + " நிமிஷம்"
+            sub.textSize = 14f
+            sub.setTextColor(Color.parseColor("#B0B7BF"))
+            sub.setPadding(0, 6, 0, 14)
+            box.addView(sub)
+
+            val done = Button(this)
+            done.text = if (doneToday) "இன்னைக்கு முடிஞ்சது ✅" else "டாஸ்க் முடிச்சேன்"
+            done.isEnabled = !doneToday
+            done.setTextColor(Color.WHITE)
+            done.background = rounded(if (doneToday) card else red, red)
+            done.setOnClickListener {
+                Store.complete(this, t)
+                refresh()
             }
-            val lp = LinearLayout.LayoutParams(-1, -2)
-            lp.setMargins(0, 12, 0, 12)
-            cards.addView(tv, lp)
+            box.addView(done)
+
+            box.setOnClickListener { openTracker(t.key) }
+
+            val params = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+            params.bottomMargin = 24
+            cards.addView(box, params)
         }
     }
 
-    private fun addDialog() {
-        val box = LinearLayout(this)
-        box.orientation = LinearLayout.VERTICAL
-        box.setPadding(48, 24, 48, 0)
+    private fun openTracker(key: String) {
+        val i = Intent(this, TrackerActivity::class.java)
+        i.putExtra("key", key)
+        startActivity(i)
+    }
+
+    private fun showAddDialog() {
+        val form = LinearLayout(this)
+        form.orientation = LinearLayout.VERTICAL
+        form.setPadding(50, 30, 50, 10)
+
         val name = EditText(this)
         name.hint = "டிராக்கர் பெயர்"
+        form.addView(name)
+
         val mins = EditText(this)
-        mins.hint = "unlock நிமிஷம் (உதா: 20)"
+        mins.hint = "Unlock நிமிஷம்"
         mins.inputType = InputType.TYPE_CLASS_NUMBER
+        form.addView(mins)
+
         val days = EditText(this)
-        days.hint = "எத்தனை நாள் (உதா: 30)"
+        days.hint = "எத்தனை நாள் (எ.கா. 30)"
         days.inputType = InputType.TYPE_CLASS_NUMBER
-        box.addView(name)
-        box.addView(mins)
-        box.addView(days)
+        form.addView(days)
+
         AlertDialog.Builder(this)
             .setTitle("புது டிராக்கர்")
-            .setView(box)
+            .setView(form)
             .setPositiveButton("சேர்") { _, _ ->
                 val m = mins.text.toString().toIntOrNull() ?: 15
                 val d = days.text.toString().toIntOrNull() ?: 30
@@ -126,30 +202,5 @@ class MainActivity : Activity() {
             }
             .setNegativeButton("வேண்டாம்", null)
             .show()
-    }
-
-    private fun button(text: String, color: Int, action: () -> Unit): TextView {
-        val b = TextView(this)
-        b.text = text
-        b.textSize = 16f
-        b.gravity = Gravity.CENTER
-        b.setTextColor(Color.WHITE)
-        b.setPadding(24, 34, 24, 34)
-        b.background = box(color, color)
-        b.setOnClickListener { action() }
-        val lp = LinearLayout.LayoutParams(-1, -2)
-        lp.setMargins(0, 18, 0, 6)
-        b.layoutParams = lp
-        return b 
-    }
-
-    private fun box(fill: Int, stroke: Int): GradientDrawable {
-        val g = GradientDrawable()
-        g.setColor(fill)
-        g.cornerRadius = 28f
-        g.setStroke(3, stroke)
-        return g
-        logo.setImageResource(R.drawable.logo1)
-        
     }
 }
