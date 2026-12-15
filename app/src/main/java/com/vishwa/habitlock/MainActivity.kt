@@ -1,166 +1,153 @@
 package com.vishwa.habitlock
 
 import android.app.Activity
-import android.content.Context
+import android.app.AlertDialog
 import android.content.Intent
-import android.content.SharedPreferences
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.provider.Settings
+import android.text.InputType
 import android.view.Gravity
-import android.widget.Button
+import android.view.View
+import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import java.util.Calendar
 
 class MainActivity : Activity() {
 
-    private val tasks = listOf(
-        Triple("study", "படிப்பு (1 மணி)", 60),
-        Triple("morning", "காலை workout (15 நிமிஷம்)", 15),
-        Triple("evening", "மாலை workout (15 நிமிஷம்)", 15),
-        Triple("english", "English (30 நிமிஷம்)", 30)
-    )
-
-    private lateinit var prefs: SharedPreferences
     private lateinit var status: TextView
-    private lateinit var tables: LinearLayout
-    private val buttons = HashMap<String, Button>()
+    private lateinit var cards: LinearLayout
+
+    private val bg = Color.parseColor("#0B0B0D")
+    private val card = Color.parseColor("#1A1A1F")
+    private val red = Color.parseColor("#E5191F")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        prefs = getSharedPreferences("habit", Context.MODE_PRIVATE)
-        if (prefs.getLong("start_day", 0L) == 0L) {
-            prefs.edit().putLong("start_day", todayNumber()).apply()
-        }
-        resetIfNewDay()
+        Store.startIfNeeded(this)
+        Store.resetIfNewDay(this)
 
         val scroll = ScrollView(this)
         val root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL
-        root.setPadding(32, 80, 32, 60)
-        root.setBackgroundColor(Color.parseColor("#101418"))
+        root.setBackgroundColor(bg)
+        root.setPadding(36, 70, 36, 60)
         scroll.addView(root)
 
+        val logo = ImageView(this)
+        logo.setImageResource(R.drawable.logo)
+        logo.adjustViewBounds = true
+        root.addView(logo, LinearLayout.LayoutParams(-1, 520))
+
         status = TextView(this)
-        status.textSize = 18f
+        status.textSize = 17f
         status.setTextColor(Color.WHITE)
         status.gravity = Gravity.CENTER
-        status.setPadding(0, 0, 0, 30)
-        root.addView(status)
+        status.setPadding(24, 36, 24, 36)
+        status.background = box(Color.parseColor("#2A0E10"), red)
+        val sp = LinearLayout.LayoutParams(-1, -2)
+        sp.setMargins(0, 24, 0, 24)
+        root.addView(status, sp)
 
-        for ((key, label, minutes) in tasks) {
-            val btn = Button(this)
-            btn.text = label
-            btn.setOnClickListener { completeTask(key, minutes) }
-            buttons[key] = btn
-            root.addView(btn)
-        }
+        cards = LinearLayout(this)
+        cards.orientation = LinearLayout.VERTICAL
+        root.addView(cards)
 
-        val access = Button(this)
-        access.text = "Accessibility settings திற"
-        access.setOnClickListener {
+        root.addView(button("+  புது டிராக்கர் சேர்", red) { addDialog() })
+        root.addView(button("Accessibility settings திற", card) {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-        }
-        root.addView(access)
-
-        tables = LinearLayout(this)
-        tables.orientation = LinearLayout.VERTICAL
-        root.addView(tables)
+        })
 
         setContentView(scroll)
-        refresh()
     }
 
     override fun onResume() {
         super.onResume()
-        resetIfNewDay()
-        refresh()
-    }
-
-    private fun completeTask(key: String, minutes: Int) {
-        val today = dayIndex()
-        if (today !in 1..30) return
-        val flag = "done_${key}_$today"
-        if (prefs.getBoolean(flag, false)) return
-        val remaining = prefs.getLong("remaining_ms", 0L) + minutes * 60000L
-        prefs.edit()
-            .putBoolean(flag, true)
-            .putLong("remaining_ms", remaining)
-            .apply()
+        Store.resetIfNewDay(this)
         refresh()
     }
 
     private fun refresh() {
-        val today = dayIndex()
-        val leftMin = prefs.getLong("remaining_ms", 0L) / 60000L
-        status.text = if (leftMin > 0)
-            "Instagram, Facebook, YouTube பயன்படுத்த மீதி: $leftMin நிமிஷம்\nநாள் $today / 30"
+        val left = Store.remainingMs(this) / 60000L
+        val day = Store.dayIndex(this)
+        status.text = if (left > 0)
+            "திறந்திருக்கு: மீதி $left நிமிஷம்\nநாள் $day"
         else
-            "எல்லாம் லாக். டாஸ்க் முடிச்சா திறக்கும்.\nநாள் $today / 30"
+            "Instagram, Facebook, YouTube லாக்\nடாஸ்க் முடிச்சா திறக்கும்\nநாள் $day"
 
-        for ((key, label, _) in tasks) {
-            val done = prefs.getBoolean("done_${key}_$today", false)
-            buttons[key]?.isEnabled = !done && today in 1..30
-        }
-
-        tables.removeAllViews()
-        for ((key, label, _) in tasks) {
-            addTable(key, label)
-        }
-    }
-
-    private fun addTable(key: String, label: String) {
-        val today = dayIndex()
-        var total = 0
-        val rows = StringBuilder()
-        for (d in 1..30) {
-            val done = prefs.getBoolean("done_${key}_$d", false)
-            if (done) total++
-            val mark = when {
-                done -> "✅"
-                d < today -> "❌"
-                else -> "☐"
+        cards.removeAllViews()
+        for (t in Store.trackers(this)) {
+            val done = Store.doneCount(this, t)
+            val today = Store.isDone(this, t.key, day)
+            val tv = TextView(this)
+            tv.text = t.label + "\n" + done + " / " + t.days + " நாள்   |   " +
+                t.minutes + " நிமிஷம்   " + (if (today) "✅ இன்று முடிஞ்சது" else "⭕ இன்று பாக்கி")
+            tv.textSize = 16f
+            tv.setTextColor(Color.WHITE)
+            tv.setPadding(36, 34, 36, 34)
+            tv.background = box(card, if (today) Color.parseColor("#2E8B57") else Color.parseColor("#33333A"))
+            tv.setOnClickListener {
+                val i = Intent(this, TrackerActivity::class.java)
+                i.putExtra("key", t.key)
+                startActivity(i)
             }
-            rows.append("நாள் $d     $mark\n")
+            val lp = LinearLayout.LayoutParams(-1, -2)
+            lp.setMargins(0, 12, 0, 12)
+            cards.addView(tv, lp)
         }
-
-        val title = TextView(this)
-        title.text = "\n$label - முடிச்சது: $total / 30"
-        title.textSize = 16f
-        title.setTextColor(Color.parseColor("#7CD992"))
-        tables.addView(title)
-
-        val body = TextView(this)
-        body.text = rows.toString()
-        body.textSize = 14f
-        body.setTextColor(Color.WHITE)
-        tables.addView(body)
     }
 
-    private fun todayNumber(): Long {
-        val cal = Calendar.getInstance()
-        return (cal.get(Calendar.YEAR) * 1000 + cal.get(Calendar.DAY_OF_YEAR)).toLong()
+    private fun addDialog() {
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        box.setPadding(48, 24, 48, 0)
+        val name = EditText(this)
+        name.hint = "டிராக்கர் பெயர்"
+        val mins = EditText(this)
+        mins.hint = "unlock நிமிஷம் (உதா: 20)"
+        mins.inputType = InputType.TYPE_CLASS_NUMBER
+        val days = EditText(this)
+        days.hint = "எத்தனை நாள் (உதா: 30)"
+        days.inputType = InputType.TYPE_CLASS_NUMBER
+        box.addView(name)
+        box.addView(mins)
+        box.addView(days)
+        AlertDialog.Builder(this)
+            .setTitle("புது டிராக்கர்")
+            .setView(box)
+            .setPositiveButton("சேர்") { _, _ ->
+                val m = mins.text.toString().toIntOrNull() ?: 15
+                val d = days.text.toString().toIntOrNull() ?: 30
+                Store.addTracker(this, name.text.toString(), m, d.coerceIn(1, 365))
+                refresh()
+            }
+            .setNegativeButton("வேண்டாம்", null)
+            .show()
     }
 
-    private fun dayIndex(): Int {
-        val start = prefs.getLong("start_day", todayNumber())
-        val cal = Calendar.getInstance()
-        val startCal = Calendar.getInstance()
-        startCal.set(Calendar.YEAR, (start / 1000).toInt())
-        startCal.set(Calendar.DAY_OF_YEAR, (start % 1000).toInt())
-        val diff = (cal.timeInMillis - startCal.timeInMillis) / 86400000L
-        return diff.toInt() + 1
+    private fun button(text: String, color: Int, action: () -> Unit): TextView {
+        val b = TextView(this)
+        b.text = text
+        b.textSize = 16f
+        b.gravity = Gravity.CENTER
+        b.setTextColor(Color.WHITE)
+        b.setPadding(24, 34, 24, 34)
+        b.background = box(color, color)
+        b.setOnClickListener { action() }
+        val lp = LinearLayout.LayoutParams(-1, -2)
+        lp.setMargins(0, 18, 0, 6)
+        b.layoutParams = lp
+        return b
     }
 
-    private fun resetIfNewDay() {
-        val today = todayNumber()
-        if (prefs.getLong("last_day", 0L) != today) {
-            prefs.edit()
-                .putLong("remaining_ms", 0L)
-                .putLong("last_day", today)
-                .apply()
-        }
+    private fun box(fill: Int, stroke: Int): GradientDrawable {
+        val g = GradientDrawable()
+        g.setColor(fill)
+        g.cornerRadius = 28f
+        g.setStroke(3, stroke)
+        return g
     }
 }
