@@ -17,6 +17,10 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".TrackerActivity"
+            android:exported="false" />
+
         <service
             android:name=".LockService"
             android:exported="true"
