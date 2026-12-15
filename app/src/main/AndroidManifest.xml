@@ -6,6 +6,7 @@
     <application
         android:allowBackup="true"
         android:label="Habit Lock"
+        android:icon="@drawable/logo1"
         android:theme="@style/Theme.AppCompat.Light.NoActionBar">
 
         <activity
