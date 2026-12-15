@@ -140,7 +140,7 @@ class MainActivity : Activity() {
         val lp = LinearLayout.LayoutParams(-1, -2)
         lp.setMargins(0, 18, 0, 6)
         b.layoutParams = lp
-        return b
+        return b 
     }
 
     private fun box(fill: Int, stroke: Int): GradientDrawable {
@@ -149,5 +149,7 @@ class MainActivity : Activity() {
         g.cornerRadius = 28f
         g.setStroke(3, stroke)
         return g
+        logo.setImageResource(R.drawable.logo1)
+        
     }
 }
