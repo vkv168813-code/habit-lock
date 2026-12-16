@@ -39,6 +39,24 @@ class MainActivity : Activity() {
         root.setPadding(40, 70, 40, 60)
         scroll.addView(root)
 
+        val langBtn = TextView(this)
+        langBtn.text = if (Lang.isTamil(this)) "தமிழ் | English" else "English | தமிழ்"
+        langBtn.textSize = 14f
+        langBtn.setTextColor(Color.WHITE)
+        langBtn.gravity = Gravity.CENTER
+        langBtn.setPadding(36, 16, 36, 16)
+        langBtn.background = rounded(card, red)
+        langBtn.setOnClickListener {
+            Lang.toggle(this)
+            recreate()
+        }
+        val langParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        )
+        langParams.gravity = Gravity.END
+        root.addView(langBtn, langParams)
+
         val logo = ImageView(this)
         logo.setImageResource(R.drawable.logo1)
         logo.adjustViewBounds = true
@@ -58,7 +76,7 @@ class MainActivity : Activity() {
         root.addView(status)
 
         val head = TextView(this)
-        head.text = "என் டிராக்கர்கள்"
+        head.text = Lang.t(this, "என் டிராக்கர்கள்", "My Trackers")
         head.textSize = 20f
         head.setTextColor(Color.WHITE)
         head.typeface = Typeface.DEFAULT_BOLD
@@ -70,7 +88,7 @@ class MainActivity : Activity() {
         root.addView(cards)
 
         val add = Button(this)
-        add.text = "+ புது டிராக்கர்"
+        add.text = Lang.t(this, "+ புது டிராக்கர்", "+ New tracker")
         add.setTextColor(Color.WHITE)
         add.background = rounded(red, red)
         add.setOnClickListener { showAddDialog() }
@@ -82,7 +100,11 @@ class MainActivity : Activity() {
         root.addView(add, addParams)
 
         val access = Button(this)
-        access.text = "Lock-ஐ ஆன் பண்ண: Accessibility settings"
+        access.text = Lang.t(
+            this,
+            "Lock-ஐ ஆன் பண்ண: Accessibility settings",
+            "Turn on lock: Accessibility settings"
+        )
         access.setTextColor(Color.WHITE)
         access.background = rounded(card, line)
         access.setOnClickListener {
@@ -116,9 +138,17 @@ class MainActivity : Activity() {
         val day = Store.dayIndex(this)
         val leftMin = Store.remainingMs(this) / 60000L
         status.text = if (leftMin > 0)
-            "Instagram, Facebook, YouTube திறந்திருக்கு\nமீதி: $leftMin நிமிஷம்"
+            Lang.t(
+                this,
+                "Instagram, Facebook, YouTube திறந்திருக்கு\nமீதி: $leftMin நிமிஷம்",
+                "Instagram, Facebook, YouTube unlocked\nTime left: $leftMin min"
+            )
         else
-            "எல்லாம் லாக்\nடாஸ்க் முடிச்சா திறக்கும்"
+            Lang.t(
+                this,
+                "எல்லாம் லாக்\nடாஸ்க் முடிச்சா திறக்கும்",
+                "Everything is locked\nFinish a task to unlock"
+            )
 
         cards.removeAllViews()
         for (t in Store.trackers(this)) {
@@ -130,22 +160,28 @@ class MainActivity : Activity() {
             box.background = rounded(card, line)
 
             val title = TextView(this)
-            title.text = t.label
+            title.text = Lang.trackerLabel(this, t.key, t.label)
             title.textSize = 18f
             title.setTextColor(Color.WHITE)
             title.typeface = Typeface.DEFAULT_BOLD
             box.addView(title)
 
             val sub = TextView(this)
-            sub.text = "முடிச்சது " + Store.doneCount(this, t) + " / " + t.days +
-                " நாள்  |  +" + t.minutes + " நிமிஷம்"
+            sub.text = Lang.t(
+                this,
+                "முடிச்சது ${Store.doneCount(this, t)} / ${t.days} நாள்  |  +${t.minutes} நிமிஷம்",
+                "Done ${Store.doneCount(this, t)} / ${t.days} days  |  +${t.minutes} min"
+            )
             sub.textSize = 14f
             sub.setTextColor(Color.parseColor("#B0B7BF"))
             sub.setPadding(0, 6, 0, 14)
             box.addView(sub)
 
             val done = Button(this)
-            done.text = if (doneToday) "இன்னைக்கு முடிஞ்சது ✅" else "டாஸ்க் முடிச்சேன்"
+            done.text = if (doneToday)
+                Lang.t(this, "இன்னைக்கு முடிஞ்சது ✅", "Done for today ✅")
+            else
+                Lang.t(this, "டாஸ்க் முடிச்சேன்", "I finished the task")
             done.isEnabled = !doneToday
             done.setTextColor(Color.WHITE)
             done.background = rounded(if (doneToday) card else red, red)
@@ -156,7 +192,6 @@ class MainActivity : Activity() {
             box.addView(done)
 
             box.setOnClickListener { openTracker(t.key) }
-
             val params = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -178,29 +213,29 @@ class MainActivity : Activity() {
         form.setPadding(50, 30, 50, 10)
 
         val name = EditText(this)
-        name.hint = "டிராக்கர் பெயர்"
+        name.hint = Lang.t(this, "டிராக்கர் பெயர்", "Tracker name")
         form.addView(name)
 
         val mins = EditText(this)
-        mins.hint = "Unlock நிமிஷம்"
+        mins.hint = Lang.t(this, "Unlock நிமிஷம்", "Unlock minutes")
         mins.inputType = InputType.TYPE_CLASS_NUMBER
         form.addView(mins)
 
         val days = EditText(this)
-        days.hint = "எத்தனை நாள் (எ.கா. 30)"
+        days.hint = Lang.t(this, "எத்தனை நாள் (எ.கா. 30)", "How many days (e.g. 30)")
         days.inputType = InputType.TYPE_CLASS_NUMBER
         form.addView(days)
 
         AlertDialog.Builder(this)
-            .setTitle("புது டிராக்கர்")
+            .setTitle(Lang.t(this, "புது டிராக்கர்", "New tracker"))
             .setView(form)
-            .setPositiveButton("சேர்") { _, _ ->
+            .setPositiveButton(Lang.t(this, "சேர்", "Add")) { _, _ ->
                 val m = mins.text.toString().toIntOrNull() ?: 15
                 val d = days.text.toString().toIntOrNull() ?: 30
                 Store.addTracker(this, name.text.toString(), m, d.coerceIn(1, 365))
                 refresh()
             }
-            .setNegativeButton("வேண்டாம்", null)
+            .setNegativeButton(Lang.t(this, "வேண்டாம்", "Cancel"), null)
             .show()
     }
 }
