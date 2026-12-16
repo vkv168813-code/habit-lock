@@ -169,8 +169,8 @@ class MainActivity : Activity() {
             val sub = TextView(this)
             sub.text = Lang.t(
                 this,
-                "முடிச்சது ${Store.doneCount(this, t)} / ${t.days} நாள்  |  +${t.minutes} நிமிஷம்",
-                "Done ${Store.doneCount(this, t)} / ${t.days} days  |  +${t.minutes} min"
+                "முடிச்சது ${Store.doneCount(this, t)} / ${t.days} நாள்  |  🔥 ${Store.streak(this, t)} நாள் தொடர்ச்சி",
+                "Done ${Store.doneCount(this, t)} / ${t.days} days  |  🔥 ${Store.streak(this, t)} day streak"
             )
             sub.textSize = 14f
             sub.setTextColor(Color.parseColor("#B0B7BF"))
@@ -181,7 +181,7 @@ class MainActivity : Activity() {
             done.text = if (doneToday)
                 Lang.t(this, "இன்னைக்கு முடிஞ்சது ✅", "Done for today ✅")
             else
-                Lang.t(this, "டாஸ்க் முடிச்சேன்", "I finished the task")
+                Lang.t(this, "டாஸ்க் முடிச்சேன் (+${t.minutes} நிமிஷம்)", "I finished the task (+${t.minutes} min)")
             done.isEnabled = !doneToday
             done.setTextColor(Color.WHITE)
             done.background = rounded(if (doneToday) card else red, red)
