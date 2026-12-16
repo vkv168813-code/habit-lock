@@ -107,4 +107,15 @@ object Store {
     }
 
     fun remainingMs(c: Context): Long = prefs(c).getLong("remaining_ms", 0L)
+
+    fun streak(c: Context, t: Tracker): Int {
+        val today = dayIndex(c)
+        var d = if (isDone(c, t.key, today)) today else today - 1
+        var n = 0
+        while (d >= 1 && isDone(c, t.key, d)) {
+            n++
+            d--
+        }
+        return n
+    }
 }
