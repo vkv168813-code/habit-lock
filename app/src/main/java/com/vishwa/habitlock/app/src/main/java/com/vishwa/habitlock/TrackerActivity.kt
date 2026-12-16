@@ -16,15 +16,19 @@ class TrackerActivity : Activity() {
 
     private lateinit var tracker: Tracker
     private lateinit var body: LinearLayout
+    private lateinit var summary: TextView
 
-    private val bg = Color.parseColor("#000000")
     private val red = Color.parseColor("#E50914")
     private val card = Color.parseColor("#14181D")
     private val line = Color.parseColor("#333A42")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val key = intent.getStringExtra("key") ?: ""
+        val key = intent.getStringExtra("key")
+        if (key == null) {
+            finish()
+            return
+        }
         val found = Store.trackers(this).firstOrNull { it.key == key }
         if (found == null) {
             finish()
@@ -33,62 +37,57 @@ class TrackerActivity : Activity() {
         tracker = found
 
         val scroll = ScrollView(this)
-        scroll.setBackgroundColor(bg)
+        scroll.setBackgroundColor(Color.BLACK)
         val root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL
         root.setPadding(40, 70, 40, 60)
         scroll.addView(root)
 
         val back = Button(this)
-        back.text = "< பின்னால்"
+        back.text = Lang.t(this, "< பின்னால்", "< Back")
         back.setTextColor(Color.WHITE)
         back.background = rounded(card, line)
         back.setOnClickListener { finish() }
         root.addView(back)
 
         val title = TextView(this)
-        title.text = tracker.label
+        title.text = Lang.trackerLabel(this, tracker.key, tracker.label)
         title.textSize = 26f
         title.setTextColor(Color.WHITE)
         title.typeface = Typeface.DEFAULT_BOLD
-        title.setPadding(8, 40, 8, 6)
+        title.setPadding(8, 40, 8, 8)
         root.addView(title)
 
-        val sub = TextView(this)
-        sub.id = 1001
-        sub.textSize = 15f
-        sub.setTextColor(Color.parseColor("#B0B7BF"))
-        sub.setPadding(8, 0, 8, 24)
-        root.addView(sub)
-
-        val doneBtn = Button(this)
-        doneBtn.id = 1002
-        doneBtn.setTextColor(Color.WHITE)
-        doneBtn.setOnClickListener {
-            Store.complete(this, tracker)
-            refresh()
-        }
-        root.addView(doneBtn)
+        summary = TextView(this)
+        summary.textSize = 15f
+        summary.setTextColor(Color.parseColor("#B0B7BF"))
+        summary.setPadding(8, 0, 8, 30)
+        root.addView(summary)
 
         body = LinearLayout(this)
         body.orientation = LinearLayout.VERTICAL
-        body.setPadding(0, 30, 0, 0)
         root.addView(body)
 
         if (tracker.custom) {
             val del = Button(this)
-            del.text = "இந்த டிராக்கரை நீக்கு"
+            del.text = Lang.t(this, "இந்த டிராக்கரை நீக்கு", "Delete this tracker")
             del.setTextColor(Color.WHITE)
-            del.background = rounded(card, red)
+            del.background = rounded(red, red)
             del.setOnClickListener {
                 AlertDialog.Builder(this)
-                    .setTitle("நீக்கணுமா?")
-                    .setMessage("இந்த டிராக்கரும் அதன் நாட்களும் போயிடும்.")
-                    .setPositiveButton("நீக்கு") { _, _ ->
+                    .setTitle(Lang.t(this, "நீக்கணுமா?", "Delete?"))
+                    .setMessage(
+                        Lang.t(
+                            this,
+                            "இந்த டிராக்கரும் அதன் நாள் பதிவுகளும் போயிடும்.",
+                            "This tracker and its day records will be removed."
+                        )
+                    )
+                    .setPositiveButton(Lang.t(this, "நீக்கு", "Delete")) { _, _ ->
                         Store.deleteTracker(this, tracker.key)
                         finish()
                     }
-                    .setNegativeButton("வேண்டாம்", null)
+                    .setNegativeButton(Lang.t(this, "வேண்டாம்", "Cancel"), null)
                     .show()
             }
             val p = LinearLayout.LayoutParams(
@@ -100,72 +99,76 @@ class TrackerActivity : Activity() {
         }
 
         setContentView(scroll)
-        refresh()
     }
 
     override fun onResume() {
         super.onResume()
-        if (::body.isInitialized) refresh()
+        if (::tracker.isInitialized) refresh()
     }
 
     private fun rounded(fill: Int, stroke: Int): GradientDrawable {
         val g = GradientDrawable()
         g.setColor(fill)
-        g.cornerRadius = 28f
+        g.cornerRadius = 20f
         g.setStroke(3, stroke)
         return g
     }
 
-    private fun cell(text: String, weight: Float, color: Int, bold: Boolean): TextView {
+    private fun cell(text: String, color: Int, bold: Boolean): TextView {
         val t = TextView(this)
         t.text = text
-        t.textSize = 15f
+        t.textSize = 16f
         t.setTextColor(color)
         t.gravity = Gravity.CENTER
+        t.setPadding(10, 22, 10, 22)
         if (bold) t.typeface = Typeface.DEFAULT_BOLD
-        t.setPadding(8, 18, 8, 18)
-        t.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, weight)
+        t.layoutParams = LinearLayout.LayoutParams(
+            0,
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            1f
+        )
         return t
     }
 
     private fun refresh() {
         val today = Store.dayIndex(this)
-        val total = Store.doneCount(this, tracker)
-
-        val sub = findViewById<TextView>(1001)
-        sub.text = "முடிச்சது $total / ${tracker.days} நாள்  |  +${tracker.minutes} நிமிஷம் unlock"
-
-        val doneBtn = findViewById<Button>(1002)
-        val doneToday = Store.isDone(this, tracker.key, today)
-        doneBtn.text = if (doneToday) "இன்னைக்கு முடிஞ்சது ✅" else "டாஸ்க் முடிச்சேன்"
-        doneBtn.isEnabled = !doneToday
-        doneBtn.background = rounded(if (doneToday) card else red, red)
+        val done = Store.doneCount(this, tracker)
+        summary.text = Lang.t(
+            this,
+            "முடிச்சது $done / ${tracker.days} நாள்  |  ஒரு நாளுக்கு +${tracker.minutes} நிமிஷம்",
+            "Done $done / ${tracker.days} days  |  +${tracker.minutes} min per day"
+        )
 
         body.removeAllViews()
 
         val header = LinearLayout(this)
         header.orientation = LinearLayout.HORIZONTAL
-        header.setBackgroundColor(red)
-        header.addView(cell("நாள்", 1f, Color.WHITE, true))
-        header.addView(cell("நிலை", 1f, Color.WHITE, true))
+        header.background = rounded(red, red)
+        header.addView(cell(Lang.t(this, "நாள்", "Day"), Color.WHITE, true))
+        header.addView(cell(Lang.t(this, "நிலை", "Status"), Color.WHITE, true))
         body.addView(header)
 
         for (d in 1..tracker.days) {
-            val done = Store.isDone(this, tracker.key, d)
+            val isDone = Store.isDone(this, tracker.key, d)
             val mark = when {
-                done -> "✅"
+                isDone -> "✅"
                 d < today -> "❌"
                 else -> "☐"
             }
             val row = LinearLayout(this)
             row.orientation = LinearLayout.HORIZONTAL
-            row.setBackgroundColor(
-                if (d == today) Color.parseColor("#2A0E10")
-                else if (d % 2 == 0) card else bg
+            val fill = if (d == today) Color.parseColor("#2A1013") else card
+            row.background = rounded(fill, line)
+            row.addView(
+                cell(Lang.t(this, "நாள் $d", "Day $d"), Color.WHITE, d == today)
             )
-            row.addView(cell("நாள் $d", 1f, Color.WHITE, d == today))
-            row.addView(cell(mark, 1f, Color.WHITE, false))
-            body.addView(row)
+            row.addView(cell(mark, Color.WHITE, false))
+            val p = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+            p.topMargin = 8
+            body.addView(row, p)
         }
     }
 }
