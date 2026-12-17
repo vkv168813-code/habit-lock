@@ -99,12 +99,38 @@ class MainActivity : Activity() {
         addParams.topMargin = 30
         root.addView(add, addParams)
 
-        val access = Button(this)
-        access.text = Lang.t(
-            this,
-            "Lock-ஐ ஆன் பண்ண: Accessibility settings",
-            "Turn on lock: Accessibility settings"
+        val usage = Button(this)
+usage.text = Lang.t(this, "1. Usage access ஆன் பண்ணு", "1. Turn on Usage access")
+usage.setTextColor(Color.WHITE)
+usage.background = rounded(card, line)
+usage.setOnClickListener {
+    startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+}
+val usageParams = LinearLayout.LayoutParams(
+    LinearLayout.LayoutParams.MATCH_PARENT,
+    LinearLayout.LayoutParams.WRAP_CONTENT
+)
+usageParams.topMargin = 20
+root.addView(usage, usageParams)
+
+val overlay = Button(this)
+overlay.text = Lang.t(this, "2. Display over other apps ஆன் பண்ணு", "2. Turn on Display over other apps")
+overlay.setTextColor(Color.WHITE)
+overlay.background = rounded(card, line)
+overlay.setOnClickListener {
+    startActivity(
+        Intent(
+            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+            android.net.Uri.parse("package:$packageName")
         )
+    )
+}
+val overlayParams = LinearLayout.LayoutParams(
+    LinearLayout.LayoutParams.MATCH_PARENT,
+    LinearLayout.LayoutParams.WRAP_CONTENT
+)
+overlayParams.topMargin = 20
+root.addView(overlay, overlayParams)
         access.setTextColor(Color.WHITE)
         access.background = rounded(card, line)
         access.setOnClickListener {
