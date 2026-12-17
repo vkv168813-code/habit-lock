@@ -14,6 +14,8 @@ data class Tracker(
 
 object Store {
 
+    private const val BONUS_STEP = 2
+
     private val defaults = listOf(
         Tracker("study", "படிப்பு", 60, 30, false),
         Tracker("morning", "காலை workout", 15, 30, false),
@@ -74,6 +76,7 @@ object Store {
     }
 
     fun resetIfNewDay(c: Context) {
+        applyMisses(c)
         val today = todayNumber()
         val p = prefs(c)
         if (p.getLong("last_reset", 0L) != today) {
@@ -84,17 +87,44 @@ object Store {
         }
     }
 
+    // தவறின நாளுக்கு போனஸ்ல 2 நிமிஷம் கழியும், பூஜ்ஜியத்துக்கு கீழ போகாது
+    private fun applyMisses(c: Context) {
+        val today = dayIndex(c)
+        val p = prefs(c)
+        val ed = p.edit()
+        for (t in trackers(c)) {
+            val last = p.getInt("checked_${t.key}", today - 1)
+            var bonus = p.getInt("bonus_${t.key}", 0)
+            var d = last + 1
+            while (d < today) {
+                if (d in 1..t.days && !isDone(c, t.key, d)) {
+                    bonus = maxOf(0, bonus - BONUS_STEP)
+                }
+                d++
+            }
+            ed.putInt("bonus_${t.key}", bonus)
+            ed.putInt("checked_${t.key}", today - 1)
+        }
+        ed.apply()
+    }
+
+    fun bonus(c: Context, t: Tracker): Int =
+        prefs(c).getInt("bonus_${t.key}", 0)
+
     fun isDone(c: Context, key: String, day: Int): Boolean =
         prefs(c).getBoolean("done_${key}_$day", false)
 
     fun complete(c: Context, t: Tracker): Boolean {
+        applyMisses(c)
         val today = dayIndex(c)
         if (today < 1 || today > t.days) return false
         if (isDone(c, t.key, today)) return false
         val p = prefs(c)
-        val remaining = p.getLong("remaining_ms", 0L) + t.minutes * 60000L
+        val newBonus = p.getInt("bonus_${t.key}", 0) + BONUS_STEP
+        val remaining = p.getLong("remaining_ms", 0L) + (t.minutes + newBonus) * 60000L
         p.edit()
             .putBoolean("done_${t.key}_$today", true)
+            .putInt("bonus_${t.key}", newBonus)
             .putLong("remaining_ms", remaining)
             .apply()
         return true
