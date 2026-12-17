@@ -6,6 +6,8 @@ import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.text.InputType
@@ -100,48 +102,37 @@ class MainActivity : Activity() {
         root.addView(add, addParams)
 
         val usage = Button(this)
-usage.text = Lang.t(this, "1. Usage access ஆன் பண்ணு", "1. Turn on Usage access")
-usage.setTextColor(Color.WHITE)
-usage.background = rounded(card, line)
-usage.setOnClickListener {
-    startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
-}
-val usageParams = LinearLayout.LayoutParams(
-    LinearLayout.LayoutParams.MATCH_PARENT,
-    LinearLayout.LayoutParams.WRAP_CONTENT
-)
-usageParams.topMargin = 20
-root.addView(usage, usageParams)
-
-val overlay = Button(this)
-overlay.text = Lang.t(this, "2. Display over other apps ஆன் பண்ணு", "2. Turn on Display over other apps")
-overlay.setTextColor(Color.WHITE)
-overlay.background = rounded(card, line)
-overlay.setOnClickListener {
-    startActivity(
-        Intent(
-            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-            android.net.Uri.parse("package:$packageName")
-        )
-    )
-}
-val overlayParams = LinearLayout.LayoutParams(
-    LinearLayout.LayoutParams.MATCH_PARENT,
-    LinearLayout.LayoutParams.WRAP_CONTENT
-)
-overlayParams.topMargin = 20
-root.addView(overlay, overlayParams)
-        access.setTextColor(Color.WHITE)
-        access.background = rounded(card, line)
-        access.setOnClickListener {
-            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        usage.text = Lang.t(this, "1. Usage access ஆன் பண்ணு", "1. Turn on Usage access")
+        usage.setTextColor(Color.WHITE)
+        usage.background = rounded(card, line)
+        usage.setOnClickListener {
+            startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
         }
-        val accParams = LinearLayout.LayoutParams(
+        val usageParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         )
-        accParams.topMargin = 20
-        root.addView(access, accParams)
+        usageParams.topMargin = 20
+        root.addView(usage, usageParams)
+
+        val overlay = Button(this)
+        overlay.text = Lang.t(this, "2. Display over other apps ஆன் பண்ணு", "2. Turn on Display over other apps")
+        overlay.setTextColor(Color.WHITE)
+        overlay.background = rounded(card, line)
+        overlay.setOnClickListener {
+            startActivity(
+                Intent(
+                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:$packageName")
+                )
+            )
+        }
+        val overlayParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        )
+        overlayParams.topMargin = 20
+        root.addView(overlay, overlayParams)
 
         setContentView(scroll)
     }
@@ -150,6 +141,8 @@ root.addView(overlay, overlayParams)
         super.onResume()
         Store.resetIfNewDay(this)
         refresh()
+        val svc = Intent(this, LockService::class.java)
+        if (Build.VERSION.SDK_INT >= 26) startForegroundService(svc) else startService(svc)
     }
 
     private fun rounded(fill: Int, stroke: Int): GradientDrawable {
