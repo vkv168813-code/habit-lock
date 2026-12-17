@@ -1,13 +1,16 @@
 package com.vishwa.habitlock
 
-import android.accessibilityservice.AccessibilityService
+import android.app.*
+import android.app.usage.UsageEvents
+import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Handler
+import android.os.IBinder
 import android.os.Looper
-import android.view.accessibility.AccessibilityEvent
 
-class LockService : AccessibilityService() {
+class LockService : Service() {
 
     private val lockedApps = setOf(
         "com.instagram.android",
@@ -16,41 +19,35 @@ class LockService : AccessibilityService() {
     )
 
     private val handler = Handler(Looper.getMainLooper())
-    private var inLockedApp = false
+    private var current = ""
 
     private val ticker = object : Runnable {
         override fun run() {
-            if (!inLockedApp) return
-            val prefs = getSharedPreferences("habit", Context.MODE_PRIVATE)
-            val left = prefs.getLong("remaining_ms", 0L) - 1000L
-            if (left <= 0L) {
-                prefs.edit().putLong("remaining_ms", 0L).apply()
-                inLockedApp = false
-                openLockScreen()
-            } else {
-                prefs.edit().putLong("remaining_ms", left).apply()
-                handler.postDelayed(this, 1000L)
+            updateCurrent()
+            if (current in lockedApps) {
+                val prefs = getSharedPreferences("habit", Context.MODE_PRIVATE)
+                val left = prefs.getLong("remaining_ms", 0L)
+                if (left <= 0L) {
+                    current = ""
+                    openLockScreen()
+                } else {
+                    prefs.edit().putLong("remaining_ms", maxOf(0L, left - 1000L)).apply()
+                }
             }
+            handler.postDelayed(this, 1000L)
         }
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
-        val pkg = event.packageName?.toString() ?: return
-        if (pkg == "com.android.systemui" || pkg == packageName) return
-
-        handler.removeCallbacks(ticker)
-        if (pkg in lockedApps) {
-            val prefs = getSharedPreferences("habit", Context.MODE_PRIVATE)
-            if (prefs.getLong("remaining_ms", 0L) <= 0L) {
-                inLockedApp = false
-                openLockScreen()
-            } else {
-                inLockedApp = true
-                handler.postDelayed(ticker, 1000L)
+    private fun updateCurrent() {
+        val usm = getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
+        val now = System.currentTimeMillis()
+        val events = usm.queryEvents(now - 5000L, now)
+        val e = UsageEvents.Event()
+        while (events.hasNextEvent()) {
+            events.getNextEvent(e)
+            if (e.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND) {
+                current = e.packageName
             }
-        } else {
-            inLockedApp = false
         }
     }
 
@@ -61,5 +58,28 @@ class LockService : AccessibilityService() {
         startActivity(intent)
     }
 
-    override fun onInterrupt() {}
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val channelId = "habitlock"
+        if (Build.VERSION.SDK_INT >= 26) {
+            val nm = getSystemService(NotificationManager::class.java)
+            nm.createNotificationChannel(
+                NotificationChannel(channelId, "Habit Lock", NotificationManager.IMPORTANCE_MIN)
+            )
+        }
+        val notif = Notification.Builder(this, channelId)
+            .setContentTitle("Habit Lock running")
+            .setSmallIcon(android.R.drawable.ic_lock_lock)
+            .build()
+        startForeground(1, notif)
+        handler.removeCallbacks(ticker)
+        handler.post(ticker)
+        return START_STICKY
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacks(ticker)
+        super.onDestroy()
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
 }
